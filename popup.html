@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    :root { --bg:#0b1220; --card:#131c2e; --line:#243149; --fg:#e6edf7; --mut:#8fa3c0; --acc:#3b82f6; --ok:#22c55e; --warn:#f59e0b; --err:#ef4444; }
+    * { box-sizing: border-box; }
+    body { width: 360px; margin: 0; font: 13px/1.45 system-ui, sans-serif; background: var(--bg); color: var(--fg); }
+    header { padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 600; }
+    .body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+    label { display: block; font-size: 12px; color: var(--mut); margin-bottom: 3px; }
+    input { width: 100%; padding: 7px 9px; background: var(--card); border: 1px solid var(--line); border-radius: 7px; color: var(--fg); font: inherit; }
+    input:focus { outline: none; border-color: var(--acc); }
+    input[type=number] { -moz-appearance: textfield; appearance: textfield; }
+    .row { display: flex; gap: 8px; align-items: flex-end; }
+    .row > div { flex: 1; min-width: 0; }
+    .row label { min-height: 2.4em; display: flex; align-items: flex-end; }
+    .btns { display: flex; gap: 8px; margin-top: 2px; }
+    button { flex: 1; padding: 8px; border: 0; border-radius: 7px; font: inherit; font-weight: 600; cursor: pointer; color: #fff; }
+    #start { background: var(--acc); }
+    #stop { background: var(--warn); }
+    #ndjson, #csv { background: var(--ok); }
+    #logs { background: #6b7280; }
+    #reset { background: transparent; color: var(--mut); border: 1px solid var(--line); flex: 0 0 auto; padding: 8px 10px; }
+    button:disabled { opacity: .5; cursor: not-allowed; }
+    .status { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 12px; }
+    .status .line { display: flex; justify-content: space-between; margin: 2px 0; }
+    .status .k { color: var(--mut); }
+    .phase { font-weight: 600; }
+    .warn { color: var(--warn); }
+    .err { color: var(--err); word-break: break-word; }
+    .hint { font-size: 11px; color: var(--mut); }
+  </style>
+</head>
+<body>
+  <header>Zalo OA Chat Exporter</header>
+  <div class="body">
+    <div id="notOa" class="warn" style="display:none">⚠ Hãy mở tab <b>oa.zalo.me</b> (đã đăng nhập) rồi mở lại popup này.</div>
+
+    <div>
+      <label>Ek (key giải mã — lấy từ API/trang)</label>
+      <input id="ek" type="password" placeholder="dán Ek vào đây" autocomplete="off" />
+    </div>
+    <div>
+      <label>oaId</label>
+      <input id="oaId" placeholder="tự nhận từ URL" />
+    </div>
+    <div class="row">
+      <div>
+        <label title="Điểm bắt đầu (offset)">Bỏ qua N</label>
+        <input id="skipConv" type="number" min="0" step="1" value="0" />
+      </div>
+      <div>
+        <label title="Số hội thoại kéo trong lần chạy này">Kéo lần này (0=hết)</label>
+        <input id="maxConv" type="number" min="0" step="1" value="0" />
+      </div>
+      <div>
+        <label title="Tự ghi file NDJSON sau mỗi N hội thoại (0 = tắt)">Ghi file mỗi N</label>
+        <input id="flushEvery" type="number" min="0" step="1" value="20" />
+      </div>
+    </div>
+    <div class="row">
+      <div>
+        <label title="Giữa các trang tin trong 1 hội thoại">Delay tin (ms)</label>
+        <input id="delayMsg" type="number" min="0" step="100" value="800" />
+      </div>
+      <div>
+        <label title="Sau khi xong 1 hội thoại, trước khi sang cái kế">Delay đổi hội thoại</label>
+        <input id="delayConv" type="number" min="0" step="100" value="1500" />
+      </div>
+      <div>
+        <label title="Giữa các trang danh sách hội thoại (mỗi 20)">Delay trang DS</label>
+        <input id="delayList" type="number" min="0" step="100" value="1500" />
+      </div>
+    </div>
+    <div class="hint">Delay tin: trong 1 hội thoại · Delay đổi hội thoại: giữa 2 hội thoại · Delay trang DS: mỗi lần lấy thêm 20 hội thoại.</div>
+
+    <div class="btns">
+      <button id="start">Bắt đầu</button>
+      <button id="stop" disabled>Dừng</button>
+    </div>
+    <div class="btns">
+      <button id="ndjson">Tải NDJSON</button>
+      <button id="csv">Tải CSV</button>
+    </div>
+    <div class="btns">
+      <button id="logs">Tải log</button>
+      <button id="reset" title="Xoá toàn bộ DB đã thu để chạy lại từ đầu">Xoá</button>
+    </div>
+
+    <div class="status" id="status">
+      <div class="line"><span class="k">Trạng thái</span><span class="phase" id="phase">—</span></div>
+      <div class="line"><span class="k">Hội thoại</span><span id="conv">0</span></div>
+      <div class="line"><span class="k">Đã xong</span><span id="done">0</span></div>
+      <div class="line"><span class="k">Tổng tin (lần này)</span><span id="msgs">0</span></div>
+      <div class="line"><span class="k">Lỗi</span><span id="errc">0</span></div>
+      <div class="line"><span class="k">Trong DB</span><span id="dbStats">—</span></div>
+      <div class="line" id="curLine" style="display:none"><span class="k">Đang kéo</span><span id="cur"></span></div>
+      <div id="errLine" class="err" style="display:none"></div>
+    </div>
+    <div class="hint">Chạy nền ngay cả khi đóng popup. Giữ tab oa.zalo.me mở. Đứt giữa chừng thì bấm “Bắt đầu” để chạy tiếp.</div>
+  </div>
+  <script src="popup.js"></script>
+</body>
+</html>

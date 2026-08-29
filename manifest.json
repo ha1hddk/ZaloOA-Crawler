@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "Zalo OA Chat Exporter",
+  "version": "0.1.0",
+  "description": "Kéo & giải mã lịch sử hội thoại OA (oa.zalo.me) về JSON. Chạy same-origin bằng phiên đăng nhập của bạn.",
+  "permissions": ["storage", "unlimitedStorage"],
+  "host_permissions": ["https://oa.zalo.me/*"],
+  "action": {
+    "default_title": "Zalo OA Exporter",
+    "default_popup": "popup.html"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://oa.zalo.me/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ]
+}
